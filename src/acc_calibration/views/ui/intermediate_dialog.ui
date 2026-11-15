@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>IntermediateDialog</class>
+ <widget class="QDialog" name="IntermediateDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>580</width>
+    <height>580</height>
+   </rect>
+  </property>
+  <property name="modal">
+   <bool>true</bool>
+  </property>
+  <property name="windowTitle">
+   <string>Intermediate Results</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <layout class="QHBoxLayout" name="dev_layout">
+     <item>
+      <spacer name="spacer_dev_l">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QLabel" name="lbl_device">
+       <property name="text">
+        <string>&lt;h2&gt;Device Number: &lt;span style='color: #1A237E;'&gt;unknown&lt;/span&gt;&lt;/h2&gt;</string>
+       </property>
+       <property name="alignment">
+        <set>Qt::AlignCenter</set>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="spacer_dev_r">
+       <property name="orientation">
+        <enum>Qt::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="file_row_layout" stretch="1,0">
+     <item>
+      <widget class="QLabel" name="lbl_link">
+       <property name="text">
+        <string>&lt;b&gt;Loaded from file:&lt;/b&gt; &lt;a href='#'&gt;file.json&lt;/a&gt;</string>
+       </property>
+       <property name="openExternalLinks">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_change_file">
+       <property name="styleSheet">
+        <string notr="true">font-weight: bold; background-color: #ECEFF1; height: 26px; padding: 0 10px;</string>
+       </property>
+       <property name="text">
+        <string>Change Calibration File</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QTextEdit" name="matrix_box">
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>140</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>140</height>
+      </size>
+     </property>
+     <property name="readOnly">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTextEdit" name="text_widget">
+     <property name="readOnly">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="lbl_completed">
+     <property name="text">
+      <string>&lt;b&gt;All values for calibration have been collected.&lt;/b&gt;</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="btn_layout">
+     <item>
+      <widget class="QPushButton" name="btn_reset">
+       <property name="styleSheet">
+        <string notr="true">color: #D32F2F; font-weight: bold; height: 28px;</string>
+       </property>
+       <property name="text">
+        <string>Reset all</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_continue">
+       <property name="styleSheet">
+        <string notr="true">color: #1A237E; font-weight: bold; height: 28px;</string>
+       </property>
+       <property name="text">
+        <string>Continue data collection</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_finish">
+       <property name="styleSheet">
+        <string notr="true">font-weight: bold; background-color: lightgreen; height: 28px; color: black;</string>
+       </property>
+       <property name="text">
+        <string>Start Calibration</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

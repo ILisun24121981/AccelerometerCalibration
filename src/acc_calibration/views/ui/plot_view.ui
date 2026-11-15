@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>PlotView</class>
+ <widget class="QDialog" name="PlotView">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1300</width>
+    <height>650</height>
+   </rect>
+  </property>
+  <property name="modal">
+   <bool>true</bool>
+  </property>
+  <property name="windowTitle">
+   <string>Search Signal</string>
+  </property>
+  <layout class="QHBoxLayout" name="main_layout" stretch="1,0">
+   <item>
+    <widget class="QWidget" name="plot_container" native="true">
+     <layout class="QVBoxLayout" name="plot_vbox">
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QWidget" name="sidebar" native="true">
+     <property name="minimumSize">
+      <size>
+       <width>300</width>
+       <height>0</height>
+      </size>
+     </property>
+     <property name="maximumSize">
+      <size>
+       <width>300</width>
+       <height>16777215</height>
+      </size>
+     </property>
+     <layout class="QVBoxLayout" name="sidebar_layout">
+      <item>
+       <widget class="QLabel" name="lbl_data_length">
+        <property name="text">
+         <string>&lt;b&gt;Data length:&lt;/b&gt;</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lbl_data_len_value">
+        <property name="styleSheet">
+         <string notr="true">font-size: 10pt; padding-left: 4px; color: #333333;</string>
+        </property>
+        <property name="text">
+         <string>0</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lbl_sampling_rate">
+        <property name="text">
+         <string>Sampling rate (Hz):</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLineEdit" name="le_sr">
+        <property name="text">
+         <string>100.0</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="lbl_filter_select">
+        <property name="text">
+         <string>Select filtration algorithm:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="filters_container" native="true">
+        <layout class="QVBoxLayout" name="filters_vbox">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QWidget" name="params_container" native="true">
+        <layout class="QVBoxLayout" name="params_vbox">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <spacer name="verticalSpacer">
+        <property name="orientation">
+         <enum>Qt::Vertical</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>20</width>
+          <height>40</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btn_accept">
+        <property name="styleSheet">
+         <string notr="true">background-color: lightgreen; font-weight: bold; height: 35px; border-radius: 4px; color: black;</string>
+        </property>
+        <property name="text">
+         <string>Accept result</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="btn_reject">
+        <property name="styleSheet">
+         <string notr="true">background-color: tomato; font-weight: bold; height: 35px; border: 1px solid #C0392B; border-radius: 4px; font-size: 10pt; color: black;</string>
+        </property>
+        <property name="text">
+         <string>Cancel calibration</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
