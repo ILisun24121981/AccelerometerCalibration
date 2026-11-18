@@ -1,9 +1,9 @@
 from PyQt6 import QtCore
 from PyQt6.QtWidgets import QDialog
-from acc_calibration.views.generated.ui_file_info_dialog import Ui_FileInfoDialog
+from acc_calibration.views.generated.ui_select_file_dialog import Ui_SelectFileDialog
 
 
-class FileInfoDialog(QDialog, Ui_FileInfoDialog):
+class SelectFileDialog(QDialog, Ui_SelectFileDialog):
     """Модальное окно выбора сценария работы при отсутствии или повреждении файла калибровки."""
 
     def __init__(self, lang: str = "English", parent=None):

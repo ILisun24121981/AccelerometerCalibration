@@ -144,11 +144,11 @@ class MemoryLeakStressHost(QMainWindow):
                 controller.signal_controller.handle_param_change("window_length", "15")
                 controller.signal_controller.handle_param_change("polyorder", "3")
 
-            # СЦЕНАРИЙ 3: Транзакция интерактивного сброса осей на диск через SessionWorkflowController
+            # СЦЕНАРИЙ 3: Транзакции сброса осей и пересоздания/копирования файла сессии
             elif self.scenario_counter == 3:
-                controller.session_manager.create_new_calibration_file("TEST_999", parent=None)
-                controller.workflow_controller._handle_interactive_reset(target_variable="Xmax", dialog_instance=None)
-                controller.workflow_controller._handle_interactive_reset(target_variable=None, dialog_instance=None)
+                controller.session_manager.create_new_calibration_file("TEST_999", is_empty=True, parent=None)
+                controller.workflow_controller._handle_reset_current_axis(target_variable="Xmax", dialog_instance=None)
+                controller.session_manager.prepare_recalibration_branch(parent=None)
 
             # СЦЕНАРИЙ 4: Переинициализация DSP-пайплайна с кэшированными осями
             elif self.scenario_counter == 4:

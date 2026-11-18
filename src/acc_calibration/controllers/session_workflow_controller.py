@@ -8,8 +8,8 @@ from acc_calibration.models.managers.calibration_file_manager import Calibration
 from acc_calibration.models.managers.calibration_session_manager import CalibrationSessionManager
 from acc_calibration.models.calibrator import Calibrator
 
-from acc_calibration.views.logic.file_info_dialog import FileInfoDialog
-from acc_calibration.views.logic.new_calibration_dialog import NewCalibrationDialog
+from acc_calibration.views.logic.select_file_dialog import SelectFileDialog
+from acc_calibration.views.logic.create_file_dialog import CreateFileDialog
 from acc_calibration.views.logic.calibration_override_dialog import CalibrationOverrideDialog
 from acc_calibration.views.logic.intermediate_dialog import IntermediateDialog
 from acc_calibration.views.logic.final_report_dialog import FinalReportDialog
@@ -58,14 +58,18 @@ class SessionWorkflowController:
                 calib_settings["Norm Value"] = float(new_settings["Norm Value"])
                 self.settings_manager.norm_value = float(new_settings["Norm Value"])
             self.settings_manager.save_calibration_settings(calib_settings, parent=active_win)
-    def ensure_valid_file_workflow(self) -> bool:
-        """Гарантирует выбор или создание файла калибровки при старте."""
-        c_path = self.settings_manager.calibration_file_path
-        active_win = QApplication.activeWindow()
 
-        if not c_path or not c_path.is_file():
-            init_dlg = FileInfoDialog(lang=self.settings_manager.current_lang, parent=active_win)
-            init_dlg.exec()
+    def ensure_valid_file_workflow(self) -> bool:
+        """Цикл выбора или создания файла сессии через FileInfoDialog -> NewCalibrationDialog / QFileDialog."""
+        c_path = self.settings_manager.calibration_file_path
+        if c_path and c_path.is_file():
+            return True
+
+        active_win = QApplication.activeWindow()
+        while True:
+            init_dlg = SelectFileDialog(lang=self.settings_manager.current_lang, parent=active_win)
+            if init_dlg.exec() != QDialog.DialogCode.Accepted or not init_dlg.result_mode:
+                return False
 
             if init_dlg.result_mode == "select":
                 file_filter = "JSON Files (*.json)"
@@ -81,74 +85,70 @@ class SessionWorkflowController:
                     self.settings_manager.save_setting("Last Calibration File Path", selected_file, parent=active_win)
                     self.settings_manager.calibration_file_path = Path(selected_file).resolve()
                     return True
-                return False
+                continue
 
             if init_dlg.result_mode == "create":
-                new_dlg = NewCalibrationDialog(lang=self.settings_manager.current_lang, parent=active_win)
+                new_dlg = CreateFileDialog(lang=self.settings_manager.current_lang, parent=active_win)
                 if new_dlg.exec() == QDialog.DialogCode.Accepted and new_dlg.device_number:
-                    self.session_manager.create_new_calibration_file(new_dlg.device_number, parent=active_win)
+                    self.session_manager.create_new_calibration_file(
+                        new_dlg.device_number, is_empty=True, parent=active_win
+                    )
                     return True
-                return False
+                continue
+
             return False
-        return True
-
-    def check_and_handle_override(self, file_data: dict, is_startup: bool) -> Tuple[str, dict]:
-        """Проверяет статус Completed и обрабатывает сценарий перезаписи сессии."""
-        if not file_data or file_data.get("acc", {}).get("calibration", {}).get("state") != "Completed":
-            return "ok", file_data
-
-        current_dev_num = file_data.get("fileInfo", {}).get("device_number", "unknown")
-        warn_dlg = CalibrationOverrideDialog(
-            device_number=current_dev_num,
-            result_path=self.settings_manager.calibration_file_path,
-            lang=self.settings_manager.current_lang,
-            parent=None,
-        )
-        result = warn_dlg.exec()
-
-        if result == QDialog.DialogCode.Accepted:
-            print("💥 Перезапись подтверждена. Секция 'acc' полностью стерта.")
-            file_data.pop("acc", None)
-            self.session_manager.update_session_file(file_data, parent=None)
-            self.calibrator.clear_ram()
-            fresh = self.file_manager.read_json(self.settings_manager.calibration_file_path, parent=None)
-            return "ok", fresh
-
-        if is_startup and getattr(warn_dlg, "is_closed_by_x", False):
-            print("[Акселерометр] Варнинг закрыт через 'X'/Esc. Прерывание работы модуля.")
-            return "abort", file_data
-
-        print("↩️ Отмена перезаписи. Повторный выбор файла калибровки.")
-        self.settings_manager.save_setting("Last Calibration File Path", "", parent=None)
-        self.settings_manager.calibration_file_path = Path("")
-        return "retry", file_data
-
-    def resolve_session_file(self, is_startup: bool) -> Optional[dict]:
-        """Цикл выбора валидного файла сессии с учетом перезаписи Completed."""
+    def resolve_session_file(self) -> Tuple[str, Optional[dict]]:
+        """Проверяет файл сессии и обрабатывает CalibrationOverrideDialog.
+        Возвращает кортеж (статус, данные_файла):
+        - ('abort', None) -> закрытие на крестик / отмена выбора файла
+        - ('recalibrated', fresh_data) -> подтверждена перезапись -> сразу в PlotView
+        - ('ok', file_data) -> обычный запуск (проверка кэша осей)
+        """
         active_win = QApplication.activeWindow()
         while True:
             if not self.ensure_valid_file_workflow():
-                return None
+                return "abort", None
 
             file_data = self.file_manager.read_json(self.settings_manager.calibration_file_path, parent=active_win)
-            status, updated_data = self.check_and_handle_override(file_data, is_startup=is_startup)
+            if not file_data or file_data.get("acc", {}).get("calibration", {}).get("state") != "Completed":
+                return "ok", file_data
 
-            if status == "abort":
-                return None
-            if status == "retry":
-                continue
-            return updated_data
+            current_dev_num = file_data.get("fileInfo", {}).get("device_number", "unknown")
+            warn_dlg = CalibrationOverrideDialog(
+                device_number=current_dev_num,
+                result_path=self.settings_manager.calibration_file_path,
+                lang=self.settings_manager.current_lang,
+                parent=None,
+            )
+            result = warn_dlg.exec()
+
+            if result == QDialog.DialogCode.Accepted:
+                print("💥 Перезапись подтверждена. Запуск ветвления подготовки файла.")
+                fresh_data = self.session_manager.prepare_recalibration_branch(parent=active_win)
+                self.calibrator.clear_ram()
+                return "recalibrated", fresh_data
+
+            if getattr(warn_dlg, "is_closed_by_x", False):
+                print("[Акселерометр] Варнинг закрыт через 'X'/Esc. Прерывание работы модуля.")
+                return "abort", None
+
+            print("↩️ Нажато 'Сменить файл'. Возврат к FileInfoDialog.")
+            self.settings_manager.save_setting("Last Calibration File Path", "", parent=None)
+            self.settings_manager.calibration_file_path = Path("")
+
     def run_intermediate_dialog(
         self,
         is_current_session: bool,
         target_variable_name: Optional[str],
     ) -> str:
-        """Показывает окно промежуточных результатов. Возвращает решение пользователя или 'closed_by_x'."""
+        """Показывает окно промежуточных результатов."""
         active_win = QApplication.activeWindow()
         dialog = IntermediateDialog(lang=self.settings_manager.current_lang, parent=None)
 
-        target_for_reset = target_variable_name if is_current_session else None
-        dialog.on_reset_callback = lambda: self._handle_interactive_reset(target_for_reset, dialog)
+        if is_current_session:
+            dialog.on_reset_callback = lambda: self._handle_reset_current_axis(target_variable_name, dialog)
+        else:
+            dialog.on_reset_callback = lambda: self._handle_reset_all_and_close(dialog)
 
         file_data = self.file_manager.read_json(self.settings_manager.calibration_file_path, parent=active_win)
         current_dev_num = file_data.get("fileInfo", {}).get("device_number", "unknown")
@@ -159,7 +159,7 @@ class SessionWorkflowController:
             cached_axes,
             str(self.settings_manager.calibration_file_path),
             current_dev_num,
-            target_for_reset,
+            target_variable_name if is_current_session else None,
             is_current_session,
         )
 
@@ -172,17 +172,19 @@ class SessionWorkflowController:
             pass
 
         if is_closed_by_x:
-            print("[Акселерометр] Окно промежуточных результатов закрыто через 'X'/Esc. Тихое завершение.")
+            print("[Акселерометр] Окно промежуточных результатов закрыто через 'X'/Esc.")
             return "closed_by_x"
 
         return decision
 
-    def _handle_interactive_reset(self, target_variable: Optional[str], dialog_instance) -> None:
-        """Делегирует сброс осей в SessionManager, синхронизирует Calibrator и обновляет GUI."""
+    def _handle_reset_current_axis(self, target_variable: Optional[str], dialog_instance) -> None:
+        """Сброс только текущей измеренной оси (остаемся в IntermediateDialog)."""
+        if not target_variable:
+            return
         active_win = QApplication.activeWindow()
-        print(f"🔄 Активирован интерактивный сброс. Целевая ось: {target_variable if target_variable else 'ВСЕ ОСИ'}")
+        print(f"🔄 Сброс текущей оси: {target_variable}")
 
-        fresh_cache = self.session_manager.reset_intermediate_axis(target_variable, parent=active_win)
+        fresh_cache = self.session_manager.reset_single_intermediate_axis(target_variable, parent=active_win)
         self.calibrator.sync_from_cache(fresh_cache)
 
         if dialog_instance:
@@ -190,12 +192,17 @@ class SessionWorkflowController:
                 axes_values=self.calibrator.get_axes_snapshot(),
                 all_results_meta=fresh_cache,
             )
-            print("📊 Графический интерфейс матрицы промежуточных результатов успешно обновлен.")
+
+    @staticmethod
+    def _handle_reset_all_and_close(dialog_instance) -> None:
+        """При нажатии 'Сбросить все' закрываем IntermediateDialog с решением 'reset_all'."""
+        if dialog_instance:
+            dialog_instance.is_closed_by_x = False
+            dialog_instance.user_decision = "reset_all"
+            dialog_instance.accept()
 
     def run_final_report_flow(self, calib_settings: Dict[str, Any]) -> bool:
-        """Выполняет расчет финальной матрицы, сохранение и отображение финальных диалогов.
-        Возвращает True, если калибровка завершена, и False, если пользователь вернулся к сбору данных.
-        """
+        """Финализирует калибровку. Возвращает True при завершении и False при нажатии 'Продолжить сбор'."""
         active_win = QApplication.activeWindow()
         calib_data = self.calibrator.calculate_calibration_data(norm_value=self.settings_manager.norm_value)
 
@@ -242,8 +249,10 @@ class SessionWorkflowController:
         self.settings_manager.save_setting("Last Calibration File Path", "", parent=active_win)
 
         post_file_data = self.file_manager.read_json(self.settings_manager.calibration_file_path, parent=active_win)
+        file_info = post_file_data.get("fileInfo", {})
+        raw_limit = file_info.get("RequiredCalibrations", file_info.get("calibrations_count", "5"))
         try:
-            limit_val = int(post_file_data.get("fileInfo", {}).get("calibrations_count", "5"))
+            limit_val = int(raw_limit)
         except (ValueError, TypeError):
             limit_val = 5
 

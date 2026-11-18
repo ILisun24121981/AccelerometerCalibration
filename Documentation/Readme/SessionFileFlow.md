@@ -86,6 +86,7 @@ flowchart TD
     InterStart -- "Сбросить все" --> OtherSectionCheck
     InterStart -- "Start Calibration" --> FinalWindow
     InterStart -- "Продолжить сбор" --> PlotWindow
+    
 
     PlotWindow["PlotView (Анализ сигнала)"] -- "Принять" --> SaveAxis["<div style='white-space: nowrap; text-align: left;'><!--
                                                                         --><b>ПЕРЕЗАПИСЬ / ПЕРЕИМЕНОВАНИЕ</b><br/><!--
@@ -103,7 +104,7 @@ flowchart TD
                                         -->remove_file()<br/><!--
                                         -->Путь в AppSettings = ''<!--
                                     --></div>"] --> End([Конец])
-
+    InterStart -- "Крестик" -->End
     IsEmpty -- Да --> End
 
     SaveAxis --> InterCurr["IntermediateDialog<br/>(is_current_session=True)"]

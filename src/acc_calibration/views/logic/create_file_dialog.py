@@ -1,9 +1,9 @@
 from PyQt6 import QtCore
 from PyQt6.QtWidgets import QDialog
-from acc_calibration.views.generated.ui_new_calibration_dialog import Ui_NewCalibrationDialog
+from acc_calibration.views.generated.ui_create_file_dialog import Ui_CreateFileDialog
 
 
-class NewCalibrationDialog(QDialog, Ui_NewCalibrationDialog):
+class CreateFileDialog(QDialog, Ui_CreateFileDialog):
     """Модальное окно ввода номера прибора при создании нового файла сессии."""
 
     def __init__(self, lang: str = "English", parent=None):

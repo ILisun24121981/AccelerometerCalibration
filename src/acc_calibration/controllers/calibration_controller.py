@@ -13,7 +13,7 @@ from acc_calibration.controllers.session_workflow_controller import SessionWorkf
 
 
 class CalibrationController:
-    """Главный оркестратор модуля калибровки. Управляет маршрутизацией сценариев и жизненным циклом."""
+    """Главный оркестратор модуля калибровки. Управляет маршрутизацией по схеме SessionFileFlow."""
 
     def __init__(self, variable_name: str, raw_data: np.ndarray):
         self.settings_manager = SettingsManager(parent=None)
@@ -37,7 +37,7 @@ class CalibrationController:
         self.workflow_controller.show_settings_dialog(self._current_calibration_settings)
 
     def handle_startup_session(self, force_settings: bool = False) -> None:
-        """Главная точка запуска сессии калибровки."""
+        """Главная точка запуска сессии калибровки согласно диаграмме переходов."""
         active_win = QApplication.activeWindow()
 
         if (
@@ -52,17 +52,18 @@ class CalibrationController:
             if force_settings:
                 return
 
-        file_data = self.workflow_controller.resolve_session_file(is_startup=True)
-        if file_data is None:
+        status, file_data = self.workflow_controller.resolve_session_file()
+        if status == "abort" or file_data is None:
             return
 
         self._prepare_pipeline_from_file(file_data)
 
+        # После подтверждения перезаписи (recalibrated) или при отсутствии кэша -> сразу в PlotView
         cached_data = file_data.get("acc", {}).get("calibration", {}).get("intermediate_axes", {})
-        if cached_data:
-            self._run_intermediate_loop(is_current_session=False)
-        else:
+        if status == "recalibrated" or not cached_data:
             self._run_signal_and_post_flow()
+        else:
+            self._run_intermediate_loop(is_current_session=False)
 
     def _prepare_pipeline_from_file(self, file_data: dict) -> None:
         """Синхронизирует Calibrator и SignalAnalysisController с загруженным файлом."""
@@ -92,7 +93,8 @@ class CalibrationController:
             self.calibrator.set_axis_value(target_var, None)
 
     def _run_intermediate_loop(self, is_current_session: bool) -> None:
-        """Плоский цикл навигации между окном промежуточных результатов, сменой файла и финалом."""
+        """Цикл навигации между окном промежуточных результатов, сменой файла, сбросом и финалом."""
+        active_win = QApplication.activeWindow()
         current_mode = is_current_session
 
         while True:
@@ -104,14 +106,20 @@ class CalibrationController:
             if decision == "closed_by_x":
                 return
 
+            if decision == "reset_all":
+                print("🔄 Нажато 'Сбросить все'. Подготовка файла и переход к PlotView.")
+                fresh_data = self.session_manager.prepare_recalibration_branch(parent=active_win)
+                self._prepare_pipeline_from_file(fresh_data)
+                self._run_signal_and_post_flow()
+                return
+
             if decision == "change_file":
                 prev_path = self.settings_manager.calibration_file_path
                 self.settings_manager.save_setting("Last Calibration File Path", "", parent=None)
                 self.settings_manager.calibration_file_path = Path("")
 
-                fresh_data = self.workflow_controller.resolve_session_file(is_startup=False)
-                if fresh_data is None:
-                    # Пользователь отменил выбор нового файла — возвращаем прежний контекст
+                status, fresh_data = self.workflow_controller.resolve_session_file()
+                if status == "abort" or fresh_data is None:
                     self.settings_manager.calibration_file_path = prev_path
                     if prev_path and prev_path.is_file():
                         self.settings_manager.save_setting("Last Calibration File Path", str(prev_path), parent=None)
@@ -120,13 +128,12 @@ class CalibrationController:
 
                 self._prepare_pipeline_from_file(fresh_data)
                 fresh_cache = fresh_data.get("acc", {}).get("calibration", {}).get("intermediate_axes", {})
-                if fresh_cache:
+                if status == "recalibrated" or not fresh_cache:
+                    self._run_signal_and_post_flow()
+                else:
                     current_mode = False
                     continue
-                else:
-                    print("📝 Переход к анализу сигнала для нового файла сессии...")
-                    self._run_signal_and_post_flow()
-                    return
+                return
 
             if decision in ("continue", "close"):
                 if not current_mode:
@@ -134,10 +141,9 @@ class CalibrationController:
                 return
 
             if decision == "finish":
-                finished = self.workflow_controller.run_final_report_flow(self._current_calibration_settings)
-                if finished:
-                    return
-                current_mode = False
+                # По диаграмме: и 'Завершить калибровку', и 'Продолжить сбор' в FinalReportDialog -> End
+                self.workflow_controller.run_final_report_flow(self._current_calibration_settings)
+                return
 
     def shutdown(self) -> None:
         """Безопасная каскадная деаллокация всех под-контроллеров и ресурсов."""

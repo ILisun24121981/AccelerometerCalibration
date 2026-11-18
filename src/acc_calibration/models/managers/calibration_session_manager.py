@@ -9,23 +9,37 @@ from acc_calibration.views.logic.errors import ManagersErrors
 
 
 class CalibrationSessionManager:
-    """Управляет бизнес-логикой выполнения калибровочных сессий прибора."""
+    """Управляет бизнес-логикой выполнения калибровочных сессий прибора по схеме SessionFileFlow."""
 
     def __init__(self, settings: SettingsManager, file_manager: CalibrationFileManager):
         self.settings = settings
         self.io = file_manager
 
-    def create_new_calibration_file(self, device_number: str, parent=None) -> Path:
-        """Инициализирует новый файл сессии для нового прибора, записывая только заголовок."""
-        folder_time = datetime.now().strftime("%Y_%m_%d_%H_%M")
-        filename = f"{device_number}_calibration_{folder_time}.json"
+    @staticmethod
+    def _now_ts() -> str:
+        return datetime.now().strftime("%Y_%m_%d_%H_%M")
+
+    @staticmethod
+    def _has_other_sections(file_data: Dict[str, Any]) -> bool:
+        """Проверяет, есть ли в файле другие секции калибровок, кроме 'fileInfo' и 'acc'."""
+        other_keys = set(file_data.keys()) - {"fileInfo", "acc"}
+        return len(other_keys) > 0
+
+    def create_new_calibration_file(
+        self, device_number: str, is_empty: bool = True, parent=None
+    ) -> Path:
+        """Создает новый файл сессии (с суффиксом _Empty при первичном создании)."""
+        ts = self._now_ts()
+        suffix = "_Empty" if is_empty else ""
+        filename = f"{device_number}_calibration_{ts}{suffix}.json"
         target_path = self.settings.base_result_dir / filename
 
         base_struct = {
             "fileInfo": {
                 "device_number": str(device_number),
-                "changeTimeStamp": folder_time,
-                "calibrations_count": "5",
+                "CreationTimeStamp": ts,
+                "ChangeTimeStamp": ts,
+                "RequiredCalibrations": "5",
                 "state": "Uncompleted",
             }
         }
@@ -33,26 +47,72 @@ class CalibrationSessionManager:
         self.io.safe_write_json(target_path, base_struct, parent)
         self.settings.calibration_file_path = target_path
         self.settings.save_setting("Last Calibration File Path", target_path, parent)
-
         return target_path
 
     def update_session_file(self, data: Dict[str, Any], parent=None) -> None:
-        """Модифицирует файл текущей сессии с автогенерацией нового таймстемпа и переименованием."""
-        new_timestamp = datetime.now().strftime("%Y_%m_%d_%H_%M")
+        """Обновляет ChangeTimeStamp внутри fileInfo и сохраняет файл (удаляя _Empty при наличии данных)."""
+        ts = self._now_ts()
         if "fileInfo" in data:
-            data["fileInfo"]["changeTimeStamp"] = new_timestamp
+            data["fileInfo"]["ChangeTimeStamp"] = ts
 
-        dev_num = data.get("fileInfo", {}).get("device_number", "unknown")
-        new_filename = f"{dev_num}_calibration_{new_timestamp}.json"
-        new_file_path = self.settings.calibration_file_path.parent / new_filename
+        current_path = self.settings.calibration_file_path
+        has_data = bool(set(data.keys()) - {"fileInfo"})
 
-        if self.io.safe_write_json(new_file_path, data, parent):
-            if self.settings.calibration_file_path != new_file_path:
-                self.io.remove_file(self.settings.calibration_file_path, parent)
+        if has_data and current_path.stem.endswith("_Empty"):
+            new_stem = current_path.stem[: -len("_Empty")]
+            target_path = current_path.with_name(f"{new_stem}{current_path.suffix}")
+            if self.io.safe_write_json(target_path, data, parent):
+                if current_path != target_path:
+                    self.io.remove_file(current_path, parent)
+                self.settings.calibration_file_path = target_path
+                self.settings.save_setting("Last Calibration File Path", target_path, parent)
+        else:
+            self.io.safe_write_json(current_path, data, parent)
 
-            self.settings.calibration_file_path = new_file_path
-            self.settings.save_setting("Last Calibration File Path", new_file_path, parent)
+    def prepare_recalibration_branch(self, parent=None) -> Dict[str, Any]:
+        """Реализует ветвление при перезаписи завершенной секции или нажатии 'Сбросить все':
+        1. Если fileInfo.state == 'Completed' -> создается копия файла с новым timestamp, без 'acc'.
+        2. Если сессия не завершена и есть другие секции -> имя файла не меняется, удаляется 'acc'.
+        3. Если других секций нет -> текущий файл удаляется, создается новый с текущим timestamp.
+        """
+        current_path = self.settings.calibration_file_path
+        file_data = self.io.read_json(current_path, parent)
+        file_info = file_data.get("fileInfo", {})
+        dev_num = file_info.get("device_number", "unknown")
+        is_session_completed = file_info.get("state") == "Completed"
+        ts = self._now_ts()
 
+        # Ветка 1: Вся сессия прибора завершена -> создаем копию файла с новым TimeStamp без 'acc'
+        if is_session_completed:
+            self.settings.save_setting("Last Calibration File Path", "", parent)
+            copy_data = json.loads(json.dumps(file_data))
+            copy_data.pop("acc", None)
+            copy_data.setdefault("fileInfo", {})
+            copy_data["fileInfo"]["CreationTimeStamp"] = ts
+            copy_data["fileInfo"]["ChangeTimeStamp"] = ts
+            copy_data["fileInfo"]["state"] = "Uncompleted"
+
+            new_path = current_path.parent / f"{dev_num}_calibration_{ts}.json"
+            self.io.safe_write_json(new_path, copy_data, parent)
+            self.settings.calibration_file_path = new_path
+            self.settings.save_setting("Last Calibration File Path", new_path, parent)
+            print(f"📄 Создана копия завершенной сессии: {new_path.name}")
+            return copy_data
+
+        # Ветка 2: Сессия не завершена, но есть другие секции -> меняем текущий файл без переименования
+        if self._has_other_sections(file_data):
+            file_data.pop("acc", None)
+            file_data.setdefault("fileInfo", {})["ChangeTimeStamp"] = ts
+            self.io.safe_write_json(current_path, file_data, parent)
+            print(f"🧹 Секция 'acc' удалена из многомодульного файла {current_path.name}")
+            return file_data
+
+        # Ветка 3: Других секций нет -> удаляем текущий файл и создаем новый
+        self.settings.save_setting("Last Calibration File Path", "", parent)
+        self.io.remove_file(current_path, parent)
+        new_path = self.create_new_calibration_file(dev_num, is_empty=False, parent=parent)
+        print(f"🆕 Пересоздан чистый файл сессии: {new_path.name}")
+        return self.io.read_json(new_path, parent)
     def save_intermediate_axis(
         self,
         target_name: str,
@@ -60,16 +120,18 @@ class CalibrationSessionManager:
         current_calibration_settings: Dict[str, Any],
         parent=None,
     ) -> None:
-        """Фиксирует промежуточные данные калибровки конкретной оси, сохраняя текущие настройки."""
+        """Фиксирует промежуточные данные оси, создавая секцию 'acc' при необходимости и убирая '_Empty'."""
         self.settings.save_calibration_settings(current_calibration_settings, parent)
 
         file_data = self.io.read_json(self.settings.calibration_file_path, parent)
         if not file_data:
+            ts = self._now_ts()
             file_data = {
                 "fileInfo": {
                     "device_number": "restored",
-                    "changeTimeStamp": datetime.now().strftime("%Y_%m_%d_%H_%M"),
-                    "calibrations_count": "5",
+                    "CreationTimeStamp": ts,
+                    "ChangeTimeStamp": ts,
+                    "RequiredCalibrations": "5",
                     "state": "Uncompleted",
                 }
             }
@@ -91,8 +153,35 @@ class CalibrationSessionManager:
         file_data["acc"]["calibration"]["intermediate_axes"][target_name] = axis_meta
 
         self.update_session_file(file_data, parent)
+
+    def reset_single_intermediate_axis(self, target_variable: str, parent=None) -> Dict[str, Any]:
+        """Удаляет 1 ось из 'acc' (для кнопки 'Сбросить текущий'). Если осей 0 -> удаляет секцию 'acc'."""
+        file_data = self.io.read_json(self.settings.calibration_file_path, parent)
+        if not file_data:
+            return {}
+
+        if "acc" in file_data:
+            cached_axes = (
+                file_data.get("acc", {})
+                .get("calibration", {})
+                .get("intermediate_axes", {})
+            )
+            if target_variable in cached_axes:
+                del cached_axes[target_variable]
+                print(f"🧹 Ось {target_variable} успешно удалена из структуры файла сессии.")
+
+            if not cached_axes:
+                del file_data["acc"]
+
+        self.update_session_file(file_data, parent)
+
+        fresh_data = self.io.read_json(self.settings.calibration_file_path, parent)
+        if not fresh_data:
+            return {}
+        return fresh_data.get("acc", {}).get("calibration", {}).get("intermediate_axes", {})
+
     def check_and_cleanup_empty_file(self, parent=None) -> None:
-        """Проверяет файл. Если в файле не осталось других секций, кроме 'fileInfo', файл удаляется с диска."""
+        """При отмене/закрытии PlotView: если кроме fileInfo нет данных -> удаляет файл и чистит AppSettings."""
         path = self.settings.calibration_file_path
         if not path or not path.is_file():
             return
@@ -106,9 +195,7 @@ class CalibrationSessionManager:
         if not points and "acc" in file_data:
             del file_data["acc"]
 
-        remaining_keys = set(file_data.keys())
-        remaining_keys.discard("fileInfo")
-
+        remaining_keys = set(file_data.keys()) - {"fileInfo"}
         if not remaining_keys:
             self.io.remove_file(path, parent)
             self.settings.calibration_file_path = Path("")
@@ -118,7 +205,7 @@ class CalibrationSessionManager:
             self.update_session_file(file_data, parent)
 
     def count_completed_states(self, data: Any, is_root: bool = True) -> int:
-        """Рекурсивно вычисляет количество успешно выполненных калибровочных модулей по всему прибору."""
+        """Рекурсивно вычисляет количество завершенных калибровочных модулей по всему прибору."""
         count = 0
         if isinstance(data, dict):
             for k, v in data.items():
@@ -132,21 +219,23 @@ class CalibrationSessionManager:
         return count
 
     def check_meta_session_status(self, parent=None) -> bool:
-        """Проверяет общую готовность всего прибора на основе лимита калибровок."""
+        """Проверяет общую готовность всего прибора на основе лимита RequiredCalibrations."""
         path = self.settings.calibration_file_path
         if not path or not path.is_file():
             return False
 
         file_data = self.io.read_json(path, parent)
+        file_info = file_data.get("fileInfo", {})
+        raw_limit = file_info.get("RequiredCalibrations", file_info.get("calibrations_count", "5"))
         try:
-            target_limit = int(file_data.get("fileInfo", {}).get("calibrations_count", "5"))
+            target_limit = int(raw_limit)
         except (ValueError, TypeError):
             target_limit = 5
 
         return self.count_completed_states(file_data, is_root=True) >= target_limit
 
     def save_final_calibration_matrix(self, matrix_data: Dict[str, Any], parent=None) -> None:
-        """Интегрирует калибровочную матрицу в файл сессии и проверяет готовность всей сессии прибора."""
+        """Финализирует матрицу акселерометра и проверяет готовность всей сессии прибора."""
         file_data = self.io.read_json(self.settings.calibration_file_path, parent)
 
         file_data.setdefault("acc", {}).setdefault("calibration", {})
@@ -163,7 +252,7 @@ class CalibrationSessionManager:
             self._generate_text_report(file_data, parent)
 
     def _generate_text_report(self, file_data: Dict[str, Any], parent=None) -> None:
-        """Внутренний изолированный метод для формирования человекочитаемого TXT-отчета."""
+        """Формирует человекочитаемый TXT-отчет при завершении всех калибровок прибора."""
         txt_report_path = self.settings.calibration_file_path.with_suffix(".txt")
         if "_calibration_" in txt_report_path.name:
             txt_report_path = txt_report_path.parent / txt_report_path.name.replace("_calibration_", "_report_")
@@ -180,42 +269,3 @@ class CalibrationSessionManager:
             dialog = ManagersErrors("Генерация финального текстового отчета калибровки", str(e), parent)
             dialog.exec()
             raise RuntimeError(f"Критический сбой генерации TXT: {str(e)}")
-
-    def reset_intermediate_axis(
-        self, target_variable: Optional[str] = None, parent=None
-    ) -> Dict[str, Any]:
-        """Интерактивно сбрасывает конкретную ось или всю секцию 'acc', не удаляя файл и device_number.
-        Возвращает обновленный словарь intermediate_axes для синхронизации памяти и UI.
-        """
-        file_data = self.io.read_json(self.settings.calibration_file_path, parent)
-        if not file_data:
-            return {}
-
-        if "acc" in file_data:
-            if target_variable:
-                cached_axes = (
-                    file_data.get("acc", {})
-                    .get("calibration", {})
-                    .get("intermediate_axes", {})
-                )
-                if target_variable in cached_axes:
-                    del cached_axes[target_variable]
-                    print(f"🧹 Ось {target_variable} успешно удалена из структуры файла сессии.")
-
-                if not cached_axes:
-                    del file_data["acc"]
-            else:
-                del file_data["acc"]
-                print("🧹 Секция 'acc' полностью удалена из файла сессии.")
-
-        self.update_session_file(file_data, parent)
-
-        fresh_data = self.io.read_json(self.settings.calibration_file_path, parent)
-        if not fresh_data:
-            return {}
-
-        return (
-            fresh_data.get("acc", {})
-            .get("calibration", {})
-            .get("intermediate_axes", {})
-        )
