@@ -1,4 +1,3 @@
-from PyQt6 import QtCore
 from PyQt6.QtWidgets import QDialog
 from acc_calibration.views.generated.ui_select_file_dialog import Ui_SelectFileDialog
 
@@ -8,7 +7,6 @@ class SelectFileDialog(QDialog, Ui_SelectFileDialog):
 
     def __init__(self, lang: str = "English", parent=None):
         super().__init__(parent)
-        self.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setupUi(self)
         self.result_mode = None
 

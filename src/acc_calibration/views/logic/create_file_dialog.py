@@ -1,4 +1,3 @@
-from PyQt6 import QtCore
 from PyQt6.QtWidgets import QDialog
 from acc_calibration.views.generated.ui_create_file_dialog import Ui_CreateFileDialog
 
@@ -8,7 +7,6 @@ class CreateFileDialog(QDialog, Ui_CreateFileDialog):
 
     def __init__(self, lang: str = "English", parent=None):
         super().__init__(parent)
-        self.setAttribute(QtCore.Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setupUi(self)
         self.device_number: str = ""
 

@@ -1,4 +1,4 @@
-# Form implementation generated from reading ui file 'D:\My\Energy\Pycharm\REFACTORING\AccCalibration\src\acc_calibration\views\ui\calibration_override_dialog.ui'
+# Form implementation generated from reading ui file 'C:\Users\Lisun\My\Energy\Pycharm\REFACTORING\AccCalibration\src\acc_calibration\views\ui\calibration_override_dialog.ui'
 #
 # Created by: PyQt6 UI code generator 6.11.0
 #
@@ -12,7 +12,7 @@ from PyQt6 import QtCore, QtGui, QtWidgets
 class Ui_CalibrationOverrideDialog(object):
     def setupUi(self, CalibrationOverrideDialog):
         CalibrationOverrideDialog.setObjectName("CalibrationOverrideDialog")
-        CalibrationOverrideDialog.resize(540, 240)
+        CalibrationOverrideDialog.resize(540, 260)
         CalibrationOverrideDialog.setModal(True)
         self.verticalLayout = QtWidgets.QVBoxLayout(CalibrationOverrideDialog)
         self.verticalLayout.setObjectName("verticalLayout")
@@ -31,6 +31,11 @@ class Ui_CalibrationOverrideDialog(object):
         self.lbl_link.setOpenExternalLinks(False)
         self.lbl_link.setObjectName("lbl_link")
         self.verticalLayout.addWidget(self.lbl_link)
+        self.lbl_existing_notice = QtWidgets.QLabel(parent=CalibrationOverrideDialog)
+        self.lbl_existing_notice.setStyleSheet("color: #E65100; font-weight: bold;")
+        self.lbl_existing_notice.setWordWrap(True)
+        self.lbl_existing_notice.setObjectName("lbl_existing_notice")
+        self.verticalLayout.addWidget(self.lbl_existing_notice)
         self.lbl_msg = QtWidgets.QLabel(parent=CalibrationOverrideDialog)
         self.lbl_msg.setWordWrap(True)
         self.lbl_msg.setObjectName("lbl_msg")
@@ -61,6 +66,7 @@ class Ui_CalibrationOverrideDialog(object):
         CalibrationOverrideDialog.setWindowTitle(_translate("CalibrationOverrideDialog", "Warning"))
         self.lbl_device.setText(_translate("CalibrationOverrideDialog", "<h2>Device Number: <span style=\'color: #1A237E;\'>unknown</span></h2>"))
         self.lbl_link.setText(_translate("CalibrationOverrideDialog", "<center><a href=\'#\'>calibration_file.json</a></center>"))
+        self.lbl_existing_notice.setText(_translate("CalibrationOverrideDialog", "<center>A file for the entered device number already exists; it will be selected.</center>"))
         self.lbl_msg.setText(_translate("CalibrationOverrideDialog", "<br><b>Accelerometer calibration has already been completed in this session.<br><br>Restarting the process will require repeating all calibrations related to the accelerometer.</b>"))
         self.btn_ok.setText(_translate("CalibrationOverrideDialog", "OK"))
         self.btn_cancel.setText(_translate("CalibrationOverrideDialog", "Change Calibration File"))

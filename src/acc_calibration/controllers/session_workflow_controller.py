@@ -1,3 +1,4 @@
+import gc
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, Dict, Any, Tuple
@@ -60,7 +61,7 @@ class SessionWorkflowController:
             self.settings_manager.save_calibration_settings(calib_settings, parent=active_win)
 
     def ensure_valid_file_workflow(self) -> bool:
-        """Цикл выбора или создания файла сессии через FileInfoDialog -> NewCalibrationDialog / QFileDialog."""
+        """Цикл выбора или создания файла сессии через SelectFileDialog -> CreateFileDialog / QFileDialog."""
         c_path = self.settings_manager.calibration_file_path
         if c_path and c_path.is_file():
             return True
@@ -68,10 +69,16 @@ class SessionWorkflowController:
         active_win = QApplication.activeWindow()
         while True:
             init_dlg = SelectFileDialog(lang=self.settings_manager.current_lang, parent=active_win)
-            if init_dlg.exec() != QDialog.DialogCode.Accepted or not init_dlg.result_mode:
+            res = init_dlg.exec()
+            mode = init_dlg.result_mode
+            init_dlg.setParent(None)
+            init_dlg.deleteLater()
+            del init_dlg
+
+            if res != QDialog.DialogCode.Accepted or not mode:
                 return False
 
-            if init_dlg.result_mode == "select":
+            if mode == "select":
                 file_filter = "JSON Files (*.json)"
                 caption = (
                     "Select Calibration File"
@@ -87,11 +94,63 @@ class SessionWorkflowController:
                     return True
                 continue
 
-            if init_dlg.result_mode == "create":
+            if mode == "create":
                 new_dlg = CreateFileDialog(lang=self.settings_manager.current_lang, parent=active_win)
-                if new_dlg.exec() == QDialog.DialogCode.Accepted and new_dlg.device_number:
+                dlg_res = new_dlg.exec()
+                entered_dev_num = new_dlg.device_number
+
+                # Мгновенная деаллокация окна CreateFileDialog до обращения к файловой системе
+                new_dlg.setParent(None)
+                new_dlg.deleteLater()
+                del new_dlg
+                app = QApplication.instance()
+                if app:
+                    app.processEvents()
+                gc.collect()
+
+                if dlg_res == QDialog.DialogCode.Accepted and entered_dev_num:
+                    existing_path = self.file_manager.find_existing_session_by_device_number(
+                        self.settings_manager.base_result_dir, entered_dev_num
+                    )
+
+                    if existing_path is not None:
+                        existing_data = self.file_manager.read_json(existing_path, parent=active_win)
+                        is_acc_completed = (
+                            existing_data.get("acc", {}).get("calibration", {}).get("state") == "Completed"
+                        )
+
+                        # Показываем предупреждение с пометкой о найденном файле
+                        warn_dlg = CalibrationOverrideDialog(
+                            device_number=entered_dev_num,
+                            result_path=existing_path,
+                            lang=self.settings_manager.current_lang,
+                            is_duplicate_on_create=True,
+                            parent=None,
+                        )
+                        warn_res = warn_dlg.exec()
+                        closed_by_x = getattr(warn_dlg, "is_closed_by_x", False)
+                        warn_dlg.setParent(None)
+                        warn_dlg.deleteLater()
+                        del warn_dlg
+
+                        if warn_res == QDialog.DialogCode.Accepted:
+                            self.settings_manager.calibration_file_path = existing_path
+                            self.settings_manager.save_setting(
+                                "Last Calibration File Path", existing_path, parent=active_win
+                            )
+                            # Если секция acc уже была Completed — сразу запускаем ветвление перезаписи
+                            if is_acc_completed:
+                                self.session_manager.prepare_recalibration_branch(parent=active_win)
+                                self.calibrator.clear_ram()
+                            return True
+
+                        if closed_by_x:
+                            return False
+                        # Нажата кнопка "Сменить файл калибровки" -> возврат к SelectFileDialog
+                        continue
+
                     self.session_manager.create_new_calibration_file(
-                        new_dlg.device_number, is_empty=True, parent=active_win
+                        entered_dev_num, is_empty=True, parent=active_win
                     )
                     return True
                 continue

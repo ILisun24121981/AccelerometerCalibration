@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>540</width>
-    <height>240</height>
+    <height>260</height>
    </rect>
   </property>
   <property name="modal">
@@ -64,6 +64,19 @@
      </property>
      <property name="openExternalLinks">
       <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="lbl_existing_notice">
+     <property name="styleSheet">
+      <string notr="true">color: #E65100; font-weight: bold;</string>
+     </property>
+     <property name="text">
+      <string>&lt;center&gt;A file for the entered device number already exists; it will be selected.&lt;/center&gt;</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
      </property>
     </widget>
    </item>
