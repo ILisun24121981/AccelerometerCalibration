@@ -309,7 +309,7 @@ class SessionWorkflowController:
 
         post_file_data = self.file_manager.read_json(self.settings_manager.calibration_file_path, parent=active_win)
         file_info = post_file_data.get("fileInfo", {})
-        raw_limit = file_info.get("RequiredCalibrations", file_info.get("calibrations_count", "5"))
+        raw_limit = file_info.get("required_Calibrations_Number", "5")
         try:
             limit_val = int(raw_limit)
         except (ValueError, TypeError):

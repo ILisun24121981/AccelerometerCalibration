@@ -37,9 +37,9 @@ class CalibrationSessionManager:
         base_struct = {
             "fileInfo": {
                 "device_number": str(device_number),
-                "CreationTimeStamp": ts,
-                "ChangeTimeStamp": ts,
-                "RequiredCalibrations": "5",
+                "creation_TimeStamp": ts,
+                "change_TimeStamp": ts,
+                "required_Calibrations_Number": "5",
                 "state": "Uncompleted",
             }
         }
@@ -50,10 +50,10 @@ class CalibrationSessionManager:
         return target_path
 
     def update_session_file(self, data: Dict[str, Any], parent=None) -> None:
-        """Обновляет ChangeTimeStamp внутри fileInfo и сохраняет файл (удаляя _Empty при наличии данных)."""
+        """Обновляет change_TimeStamp внутри fileInfo и сохраняет файл (удаляя _Empty при наличии данных)."""
         ts = self._now_ts()
         if "fileInfo" in data:
-            data["fileInfo"]["ChangeTimeStamp"] = ts
+            data["fileInfo"]["change_TimeStamp"] = ts
 
         current_path = self.settings.calibration_file_path
         has_data = bool(set(data.keys()) - {"fileInfo"})
@@ -88,8 +88,8 @@ class CalibrationSessionManager:
             copy_data = json.loads(json.dumps(file_data))
             copy_data.pop("acc", None)
             copy_data.setdefault("fileInfo", {})
-            copy_data["fileInfo"]["CreationTimeStamp"] = ts
-            copy_data["fileInfo"]["ChangeTimeStamp"] = ts
+            copy_data["fileInfo"]["creation_TimeStamp"] = ts
+            copy_data["fileInfo"]["change_TimeStamp"] = ts
             copy_data["fileInfo"]["state"] = "Uncompleted"
 
             new_path = current_path.parent / f"{dev_num}_calibration_{ts}.json"
@@ -102,7 +102,7 @@ class CalibrationSessionManager:
         # Ветка 2: Сессия не завершена, но есть другие секции -> меняем текущий файл без переименования
         if self._has_other_sections(file_data):
             file_data.pop("acc", None)
-            file_data.setdefault("fileInfo", {})["ChangeTimeStamp"] = ts
+            file_data.setdefault("fileInfo", {})["change_TimeStamp"] = ts
             self.io.safe_write_json(current_path, file_data, parent)
             print(f"🧹 Секция 'acc' удалена из многомодульного файла {current_path.name}")
             return file_data
@@ -129,9 +129,9 @@ class CalibrationSessionManager:
             file_data = {
                 "fileInfo": {
                     "device_number": "restored",
-                    "CreationTimeStamp": ts,
-                    "ChangeTimeStamp": ts,
-                    "RequiredCalibrations": "5",
+                    "creation_TimeStamp": ts,
+                    "change_TimeStamp": ts,
+                    "required_Calibrations_Number": "5",
                     "state": "Uncompleted",
                 }
             }
@@ -219,14 +219,14 @@ class CalibrationSessionManager:
         return count
 
     def check_meta_session_status(self, parent=None) -> bool:
-        """Проверяет общую готовность всего прибора на основе лимита RequiredCalibrations."""
+        """Проверяет общую готовность всего прибора на основе лимита required_Calibrations_Number."""
         path = self.settings.calibration_file_path
         if not path or not path.is_file():
             return False
 
         file_data = self.io.read_json(path, parent)
         file_info = file_data.get("fileInfo", {})
-        raw_limit = file_info.get("RequiredCalibrations", file_info.get("calibrations_count", "5"))
+        raw_limit = file_info.get("required_Calibrations_Number", "5")
         try:
             target_limit = int(raw_limit)
         except (ValueError, TypeError):
