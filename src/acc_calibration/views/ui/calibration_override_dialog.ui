@@ -83,7 +83,7 @@
    <item>
     <widget class="QLabel" name="lbl_msg">
      <property name="text">
-      <string>&lt;br&gt;&lt;b&gt;Accelerometer calibration has already been completed in this session.&lt;br&gt;&lt;br&gt;Restarting the process will require repeating all calibrations related to the accelerometer.&lt;/b&gt;</string>
+      <string>&lt;br&gt;&lt;b&gt;Sensor calibration has already been completed in this session.&lt;br&gt;&lt;br&gt;Restarting the process will require repeating all calibrations related to the sensor.&lt;/b&gt;</string>
      </property>
      <property name="wordWrap">
       <bool>true</bool>
