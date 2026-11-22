@@ -6,12 +6,12 @@ from PyQt6.QtWidgets import QApplication
 from acc_calibration.controllers.calibration_controller import CalibrationController
 
 __all__ = [
-    "analyze_signal",
+    "calibrate",
     "open_settings_window",
 ]
 
 
-def analyze_signal(variable_name: str, raw_data: np.ndarray) -> None:
+def calibrate(variable_name: str, raw_data: np.ndarray) -> None:
     """Публичная точка входа для анализа сигнала и проведения калибровки конкретной оси.
 
     Args:

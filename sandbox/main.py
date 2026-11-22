@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QGroupBox,
 )
-from acc_calibration import analyze_signal, open_settings_window
+from acc_calibration import calibrate, open_settings_window
 
 
 class MockHostApplication(QMainWindow):
@@ -87,7 +87,7 @@ class MockHostApplication(QMainWindow):
         offset = np.random.uniform(-10.0, 10.0)
         raw_signal = base_value + offset + np.random.normal(0, 0.2, size=self.n_samples)
 
-        analyze_signal(variable_name, raw_signal)
+        calibrate(variable_name, raw_signal)
         self._scan_residual_memory(signal_size=len(raw_signal))
 
     def _scan_residual_memory(self, signal_size: int) -> None:
