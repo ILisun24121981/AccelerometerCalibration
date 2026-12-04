@@ -3,8 +3,8 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "acc-calibration"
-version = "0.1.0"
+name = "acc_calibration"
+version = "1.0.0"
 description = "Встраиваемый модуль цифровой фильтрации и калибровки трехосевого акселерометра"
 readme = "Documentation/Readme/ProjectCreation.md"
 requires-python = ">=3.10"
@@ -19,3 +19,6 @@ dependencies = [
 where = ["src"]
 include = ["acc_calibration*"]
 exclude = ["acc_calibration.views.ui*"]
+
+[tool.setuptools.package-data]
+acc_calibration = ["resources/*.qm"]

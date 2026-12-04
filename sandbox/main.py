@@ -142,7 +142,7 @@ class MockHostApplication(QMainWindow):
         for label, var_name, mean_val in steps:
             print(f"\n--- {label} ---")
             raw_data = mean_val + np.random.normal(0, 0.1, size=self.n_samples)
-            analyze_signal(var_name, raw_data)
+            calibrate(var_name, raw_data)
 
 
 if __name__ == "__main__":
